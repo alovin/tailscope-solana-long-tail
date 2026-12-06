@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TailScope — Solana Long-Tail Survival &amp; Risk Atlas</title>
+<meta name="description" content="See what the numbers mean in Solana's long tail: liquidity depth, momentum, volatility and survival risk — powered by CoinGecko API.">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>◐</text></svg>">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">◐</span><div><strong>TailScope</strong><small>Solana Long-Tail Survival &amp; Risk Atlas</small></div></div>
+  <div class="top-actions">
+    <span id="modeBadge" class="badge sample">● SAMPLE DATA</span>
+    <button id="settingsBtn" class="btn ghost">⚙ API key</button>
+    <button id="refreshBtn" class="btn primary">↻ Refresh live</button>
+  </div>
+</header>
+
+<section class="hero">
+  <h1>The long tail is where Solana<br>actually happens. <em>Read it clearly.</em></h1>
+  <p>Most dashboards rank tokens by market cap and stop. TailScope answers the questions that matter further out: <b>can you actually exit?</b> Is momentum real or one thin pool? How far has it already fallen? Every score below is computed transparently from CoinGecko market data — formula shown, no black box.</p>
+  <div id="sampleBanner" class="banner">⚠ You are viewing <b>illustrative sample data</b> (not live prices). Add your free CoinGecko Demo key (⚙ API key) or claim the hackathon Analyst key, then press Refresh for live Solana-ecosystem data.</div>
+</section>
+
+<section class="kpis" id="kpis"></section>
+
+<section class="grid2">
+  <div class="card">
+    <div class="card-head"><h2>Risk × Momentum map</h2><span class="hint">bubble = market cap · click a dot</span></div>
+    <canvas id="scatter" height="320"></canvas>
+    <div class="legend"><span><i class="dot core"></i>Core</span><span><i class="dot mid"></i>Mid</span><span><i class="dot tail"></i>Long tail</span><span><i class="dot deep"></i>Deep tail</span></div>
+    <p class="insight" id="scatterInsight"></p>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Where the money sits</h2><span class="hint">share by segment</span></div>
+    <canvas id="segments" height="220"></canvas>
+    <div id="segmentTable"></div>
+    <p class="insight" id="segmentInsight"></p>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Today's story — auto-written, shareable</h2><button class="btn ghost small" id="copyStory">Copy brief</button></div>
+  <div id="story" class="story"></div>
+</section>
+
+<section class="card">
+  <div class="controls">
+    <div class="presets" id="presets">
+      <button data-preset="all" class="chip active">All tokens</button>
+      <button data-preset="gems" class="chip">💎 Liquid long tail</button>
+      <button data-preset="danger" class="chip">⚠ Danger zone</button>
+      <button data-preset="momentum" class="chip">🚀 Momentum</button>
+      <button data-preset="quiet" class="chip">🌱 Quiet accumulation</button>
+      <button data-preset="watch" class="chip">★ Watchlist</button>
+    </div>
+    <div class="control-row">
+      <input id="search" type="search" placeholder="Search name or symbol…">
+      <select id="segmentFilter"><option value="">All segments</option><option>Core</option><option>Mid</option><option>Long tail</option><option>Deep tail</option></select>
+      <select id="sortSel">
+        <option value="market_cap">Sort: Market cap</option><option value="risk">Sort: Risk score</option>
+        <option value="liquidity">Sort: Liquidity depth</option><option value="change24">Sort: 24h change</option>
+        <option value="change7">Sort: 7d change</option><option value="volume">Sort: 24h volume</option>
+      </select>
+      <label class="range">Max risk <input id="maxRisk" type="range" min="0" max="100" value="100"><span id="maxRiskVal">100</span></label>
+      <button class="btn ghost small" id="exportCsv">Export CSV</button>
+    </div>
+  </div>
+  <div class="table-wrap"><table id="tokenTable">
+    <thead><tr><th></th><th>#</th><th>Token</th><th>Segment</th><th>Price</th><th>24h</th><th>7d</th><th>Market cap</th><th>Vol / MCap</th><th>From ATH</th><th>Risk</th><th>Signal</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <p class="hint" id="rowCount"></p>
+</section>
+
+<section class="grid2">
+  <div class="card" id="detailCard">
+    <div class="card-head"><h2 id="detailTitle">Token detail</h2><span class="hint">click any row</span></div>
+    <div id="detailBody"><p class="muted">Select a token to see its 7-day sparkline, risk breakdown and exit-liquidity read.</p></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Solana wallet watch</h2><span class="hint">read-only · no signing</span></div>
+    <p class="muted">Paste a Solana wallet address to pin it here and jump to its on-chain activity. TailScope never asks you to sign or connect — analytics only.</p>
+    <div class="wallet-row"><input id="walletInput" placeholder="Solana wallet address (base58, 32–44 chars)"><button class="btn primary" id="walletAdd">Pin wallet</button></div>
+    <p id="walletMsg" class="hint"></p>
+    <ul id="walletList" class="wallet-list"></ul>
+    <hr>
+    <h3>How the Risk Score works</h3>
+    <ul class="formula">
+      <li><b>Thin exit (0–40):</b> 24h volume ÷ market cap. Below 1% daily turnover, exiting moves the price.</li>
+      <li><b>Volatility (0–30):</b> |24h move| + |7d move| ÷ 3, capped.</li>
+      <li><b>Drawdown (0–20):</b> distance below all-time high.</li>
+      <li><b>Tail depth (0–10):</b> smaller market cap = fewer buyers of last resort.</li>
+    </ul>
+    <p class="muted">A heuristic for triage, not financial advice. Always check pool liquidity and holders before acting.</p>
+  </div>
+</section>
+
+<footer>
+  <p>Market data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> · Solana on-chain exploration via Solscan links · Built for the Superteam × CoinGecko “Long Tail” hackathon (Analytics, Data &amp; Media track).</p>
+  <p class="muted" id="updatedAt"></p>
+</footer>
+
+<div id="settingsModal" class="modal hidden">
+  <div class="modal-box">
+    <h2>CoinGecko API key</h2>
+    <p>Your key stays in <b>this browser's localStorage only</b> — it is never sent anywhere except CoinGecko, and never committed to the repo.</p>
+    <label>Plan
+      <select id="planSel"><option value="demo">Demo (free) — api.coingecko.com</option><option value="pro">Analyst / Pro (hackathon key) — pro-api.coingecko.com</option></select>
+    </label>
+    <label>API key <input id="apiKeyInput" type="password" placeholder="Paste your key…" autocomplete="off"></label>
+    <p class="hint">No key yet? Get a free Demo key at coingecko.com → API, or claim the complimentary hackathon Analyst key (form due 12 Dec 23:59 UTC).</p>
+    <div class="modal-actions"><button class="btn ghost" id="clearKey">Clear key</button><button class="btn ghost" id="closeSettings">Cancel</button><button class="btn primary" id="saveKey">Save &amp; load live</button></div>
+  </div>
+</div>
+
+<script src="sample-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
